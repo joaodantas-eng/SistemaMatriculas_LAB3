@@ -1,0 +1,178 @@
+@startuml classes
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+package "modelo" {
+  abstract class Usuario {
+    - id : String
+    - nome : String
+    - login : String
+    - senha : String
+    + {abstract} getPerfil() : Perfil
+    + definirSenha(senhaAberta : String, codificador : PasswordEncoder) : void
+    + validarSenha(senhaDigitada : String, codificador : PasswordEncoder) : boolean
+  }
+
+  class Aluno {
+    - matricula : String
+    - email : String
+    - cursoId : String
+    + pertenceAoCurso(idCurso : String) : boolean
+  }
+
+  class Professor {
+    - email : String
+    - titulacao : String
+  }
+
+  class Secretaria {
+    - setor : String
+  }
+
+  enum Perfil {
+    ALUNO
+    PROFESSOR
+    SECRETARIA
+  }
+
+  class Curso {
+    - id : String
+    - nome : String
+    - creditos : int
+  }
+
+  class Disciplina {
+    - id : String
+    - codigo : String
+    - nome : String
+    - creditos : int
+    - cursoId : String
+  }
+
+  class Curriculo {
+    - id : String
+    - semestre : String
+    - cursoId : String
+    - situacao : SituacaoCurriculo
+    - encerradoEm : LocalDateTime
+    + aceitaMatriculas(agora : LocalDateTime) : boolean
+    + estaEncerrado() : boolean
+    + encerrar(agora : LocalDateTime) : void
+  }
+
+  class PeriodoMatricula {
+    - inicio : LocalDateTime
+    - fim : LocalDateTime
+    + contem(momento : LocalDateTime) : boolean
+    + jaTerminou(momento : LocalDateTime) : boolean
+  }
+
+  enum SituacaoCurriculo {
+    ABERTO
+    ENCERRADO
+  }
+
+  class Turma {
+    + {static} MAXIMO_ALUNOS : int = 60
+    + {static} MINIMO_ALUNOS : int = 3
+    - id : String
+    - curriculoId : String
+    - semestre : String
+    - cursoId : String
+    - disciplinaId : String
+    - professorId : String
+    - valor : BigDecimal
+    - inscritos : int
+    - situacao : SituacaoTurma
+    + aceitaInscricoes() : boolean
+    + vagasRestantes() : int
+    + resultadoDoPeriodo() : SituacaoTurma
+  }
+
+  enum SituacaoTurma {
+    ABERTA
+    LOTADA
+    ATIVA
+    CANCELADA
+  }
+
+  class Matricula {
+    - id : String
+    - alunoId : String
+    - turmaId : String
+    - semestre : String
+    - tipo : TipoMatricula
+    - situacao : SituacaoMatricula
+    - realizadaEm : LocalDateTime
+    - canceladaEm : LocalDateTime
+    + estaAtiva() : boolean
+    + cancelar(agora : LocalDateTime) : void
+    + cancelarPorDisciplinaCancelada(agora : LocalDateTime) : void
+  }
+
+  enum TipoMatricula {
+    OBRIGATORIA (4)
+    OPTATIVA (2)
+    + getLimitePorSemestre() : int
+  }
+
+  enum SituacaoMatricula {
+    ATIVA
+    CANCELADA
+    DISCIPLINA_CANCELADA
+  }
+
+  class Cobranca {
+    - id : String
+    - alunoId : String
+    - semestre : String
+    - valorTotal : BigDecimal
+    - notificadaEm : LocalDateTime
+    + atualizarItens(novosItens : List<ItemCobranca>, agora : LocalDateTime) : void
+  }
+
+  class ItemCobranca <<record>> {
+    turmaId : String
+    disciplina : String
+    valor : BigDecimal
+  }
+}
+
+package "cobranca" {
+  interface SistemaCobrancas {
+    + notificar(notificacao : NotificacaoCobranca) : void
+  }
+  class SistemaCobrancasInterno
+  class NotificacaoCobranca <<record>> {
+    alunoId : String
+    semestre : String
+    itens : List<ItemCobranca>
+  }
+}
+
+Usuario <|-- Aluno
+Usuario <|-- Professor
+Usuario <|-- Secretaria
+Usuario ..> Perfil
+
+Curso "1" -- "1..*" Disciplina : é constituído por >
+Curso "1" -- "0..*" Aluno : cursa <
+Curso "1" -- "0..*" Curriculo : tem por semestre >
+Curriculo *-- "1" PeriodoMatricula
+Curriculo ..> SituacaoCurriculo
+Curriculo "1" *-- "1..*" Turma : oferece >
+Turma "0..*" --> "1" Disciplina
+Turma "0..*" --> "1" Professor : lecionada por >
+Turma ..> SituacaoTurma
+Aluno "1" -- "0..*" Matricula : faz >
+Matricula "0..60" --> "1" Turma
+Matricula ..> TipoMatricula
+Matricula ..> SituacaoMatricula
+Aluno "1" -- "0..*" Cobranca
+Cobranca *-- "0..*" ItemCobranca
+
+SistemaCobrancas <|.. SistemaCobrancasInterno
+SistemaCobrancasInterno ..> Cobranca
+SistemaCobrancas ..> NotificacaoCobranca
+@enduml

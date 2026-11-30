@@ -1,0 +1,51 @@
+@startuml casos-de-uso
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam actorStyle awesome
+
+actor "Usuário" as Usuario
+actor "Aluno" as Aluno
+actor "Professor" as Professor
+actor "Secretaria" as Secretaria
+actor "Sistema de Cobranças" as Cobrancas <<sistema>>
+
+Usuario <|-- Aluno
+Usuario <|-- Professor
+Usuario <|-- Secretaria
+
+rectangle "Sistema de Matrículas" {
+  usecase "Fazer login" as UC01
+  usecase "Matricular-se em disciplina\n(4 obrigatórias + 2 optativas)" as UC02
+  usecase "Cancelar matrícula" as UC03
+  usecase "Consultar histórico e cobranças" as UC04
+  usecase "Consultar alunos matriculados\nem cada disciplina" as UC05
+  usecase "Manter cursos" as UC06
+  usecase "Manter disciplinas" as UC07
+  usecase "Manter professores" as UC08
+  usecase "Manter alunos" as UC09
+  usecase "Gerar currículo do semestre" as UC10
+  usecase "Encerrar período de matrículas" as UC11
+  usecase "Notificar sistema de cobranças" as UC12
+  usecase "Validar período e vagas" as UC13
+}
+
+Usuario --> UC01
+Aluno --> UC02
+Aluno --> UC03
+Aluno --> UC04
+Professor --> UC05
+Secretaria --> UC06
+Secretaria --> UC07
+Secretaria --> UC08
+Secretaria --> UC09
+Secretaria --> UC10
+Secretaria --> UC11
+
+UC02 ..> UC13 : <<include>>
+UC03 ..> UC13 : <<include>>
+UC02 ..> UC12 : <<include>>
+UC03 ..> UC12 : <<include>>
+UC11 ..> UC12 : <<include>>
+UC12 --> Cobrancas
+@enduml
