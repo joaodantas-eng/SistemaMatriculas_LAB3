@@ -1,0 +1,39 @@
+@startuml sequencia-matricula
+skinparam shadowing false
+autonumber
+
+actor Aluno
+participant "Front-end" as Front
+participant "AlunoControlador" as Controlador
+participant "ServicoMatricula" as Servico
+participant "Curriculo" as Curriculo
+participant "VagasTurma" as Vagas
+participant "MatriculaRepositorio" as Matriculas
+participant "ServicoCobrancas" as ServicoCobrancas
+participant "SistemaCobrancas" as Cobrancas
+database "MongoDB Atlas" as Mongo
+
+Aluno -> Front : escolhe disciplina e tipo
+Front -> Controlador : POST /api/aluno/matriculas
+Controlador -> Servico : matricular(alunoId, turmaId, tipo)
+Servico -> Curriculo : aceitaMatriculas(agora)
+alt fora do período
+  Servico --> Front : 422 "Fora do período de matrículas"
+end
+Servico -> Matriculas : contar matrículas ativas do tipo no semestre
+alt limite atingido (4 obrigatórias / 2 optativas)
+  Servico --> Front : 422 limite atingido
+end
+Servico -> Vagas : ocuparVaga(turmaId)
+Vagas -> Mongo : findAndModify(situacao = ABERTA e inscritos < 60, inscritos + 1)
+alt turma lotada
+  Servico --> Front : 422 "inscrições encerradas"
+end
+Servico -> Matriculas : save(matricula)
+Servico -> ServicoCobrancas : notificarMatriculasDoSemestre(alunoId, semestre)
+ServicoCobrancas -> Cobrancas : notificar(itens do semestre)
+Cobrancas -> Mongo : grava cobrança
+Servico --> Controlador : MatriculaResposta
+Controlador --> Front : 201 Created
+Front --> Aluno : matrícula confirmada
+@enduml

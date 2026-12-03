@@ -1,0 +1,33 @@
+@startuml arquitetura
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+actor "Aluno / Professor / Secretaria" as Usuario
+
+node "Navegador" {
+  component "Front-end React + Vite\n(paginas, componentes, servicos/api.js)" as Front
+}
+
+node "Back-end Spring Boot 4 (Java 25)" {
+  component "seguranca\nConfiguracaoSeguranca + ServicoToken\n(JWT, BCrypt, perfis)" as Seguranca
+  component "controlador\nAutenticacao, Aluno, Professor, Secretaria" as Controladores
+  component "servico\nServicoMatricula, ServicoCurriculo,\nServicoCobrancas, cadastros" as Servicos
+  component "modelo\nUsuario, Curso, Disciplina, Curriculo,\nTurma, Matricula, Cobranca" as Modelo
+  component "repositorio\nSpring Data MongoDB + VagasTurma" as Repositorios
+  interface "SistemaCobrancas" as PortaCobrancas
+  component "cobranca\nSistemaCobrancasInterno" as Cobrancas
+}
+
+database "MongoDB Atlas" as Mongo
+
+Usuario --> Front
+Front --> Seguranca : HTTP/JSON\nAuthorization: Bearer <token>
+Seguranca --> Controladores
+Controladores --> Servicos
+Servicos --> Modelo
+Servicos --> Repositorios
+Servicos --> PortaCobrancas
+PortaCobrancas - Cobrancas
+Cobrancas --> Repositorios
+Repositorios --> Mongo
+@enduml
