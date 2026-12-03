@@ -6,6 +6,7 @@ import PainelAluno from './paginas/aluno/PainelAluno.jsx'
 import HistoricoAluno from './paginas/aluno/HistoricoAluno.jsx'
 import CobrancasAluno from './paginas/aluno/CobrancasAluno.jsx'
 import TurmasProfessor from './paginas/professor/TurmasProfessor.jsx'
+import VisaoGeral from './paginas/secretaria/VisaoGeral.jsx'
 import Curriculos from './paginas/secretaria/Curriculos.jsx'
 import Cursos from './paginas/secretaria/Cursos.jsx'
 import Disciplinas from './paginas/secretaria/Disciplinas.jsx'
@@ -41,7 +42,8 @@ export default function App() {
         <Route path="/aluno/historico" element={<SomentePerfil perfil="ALUNO"><HistoricoAluno /></SomentePerfil>} />
         <Route path="/aluno/cobrancas" element={<SomentePerfil perfil="ALUNO"><CobrancasAluno /></SomentePerfil>} />
         <Route path="/professor" element={<SomentePerfil perfil="PROFESSOR"><TurmasProfessor /></SomentePerfil>} />
-        <Route path="/secretaria" element={<SomentePerfil perfil="SECRETARIA"><Curriculos /></SomentePerfil>} />
+        <Route path="/secretaria" element={<SomentePerfil perfil="SECRETARIA"><VisaoGeral /></SomentePerfil>} />
+        <Route path="/secretaria/curriculos" element={<SomentePerfil perfil="SECRETARIA"><Curriculos /></SomentePerfil>} />
         <Route path="/secretaria/cursos" element={<SomentePerfil perfil="SECRETARIA"><Cursos /></SomentePerfil>} />
         <Route path="/secretaria/disciplinas" element={<SomentePerfil perfil="SECRETARIA"><Disciplinas /></SomentePerfil>} />
         <Route path="/secretaria/professores" element={<SomentePerfil perfil="SECRETARIA"><Professores /></SomentePerfil>} />

@@ -1,9 +1,13 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../../servicos/api.js'
 import { useDados } from '../../servicos/useDados.js'
-import { formatarDataHora, formatarMoeda } from '../../servicos/formatos.js'
+import { formatarDataHora, formatarMoeda, plural } from '../../servicos/formatos.js'
 import Aviso from '../../componentes/Aviso.jsx'
+import BarraOcupacao, { MINIMO_ALUNOS } from '../../componentes/BarraOcupacao.jsx'
+import Confirmacao from '../../componentes/Confirmacao.jsx'
 import Etiqueta from '../../componentes/Etiqueta.jsx'
+import { useNotificacao } from '../../componentes/Notificacao.jsx'
 
 function proximoSemestre() {
   const hoje = new Date()
@@ -24,11 +28,35 @@ function FormularioCurriculo({ aoGerar, aoCancelar }) {
   const [inicio, setInicio] = useState(() => paraCampoDataHora(new Date()))
   const [fim, setFim] = useState(() => paraCampoDataHora(new Date(Date.now() + 14 * 86400000)))
   const [ofertas, setOfertas] = useState({})
+  const [valorUnico, setValorUnico] = useState('')
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
 
   function alterarOferta(disciplinaId, alteracao) {
     setOfertas({ ...ofertas, [disciplinaId]: { incluida: false, professorId: '', valor: '', ...ofertas[disciplinaId], ...alteracao } })
+  }
+
+  const todasMarcadas = disciplinas?.length > 0 && disciplinas.every((disciplina) => ofertas[disciplina.id]?.incluida)
+
+  function marcarTodas(incluida) {
+    const novas = { ...ofertas }
+    for (const disciplina of disciplinas ?? []) {
+      novas[disciplina.id] = { incluida: false, professorId: '', valor: '', ...novas[disciplina.id], incluida }
+    }
+    setOfertas(novas)
+  }
+
+  function aplicarValorUnico() {
+    if (valorUnico === '') {
+      return
+    }
+    const novas = { ...ofertas }
+    for (const [disciplinaId, oferta] of Object.entries(novas)) {
+      if (oferta.incluida) {
+        novas[disciplinaId] = { ...oferta, valor: valorUnico }
+      }
+    }
+    setOfertas(novas)
   }
 
   async function gerar(evento) {
@@ -85,6 +113,28 @@ function FormularioCurriculo({ aoGerar, aoCancelar }) {
         </label>
       </div>
 
+      {cursoId && disciplinas?.length > 0 && (
+        <div className="ferramentas-simples">
+          <button type="button" className="botao botao-pequeno" onClick={() => marcarTodas(!todasMarcadas)}>
+            {todasMarcadas ? 'Desmarcar todas' : 'Marcar todas'}
+          </button>
+          <label className="rotulo-linha">
+            Mesmo valor para as marcadas (R$)
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              className="campo-valor"
+              value={valorUnico}
+              onChange={(evento) => setValorUnico(evento.target.value)}
+            />
+          </label>
+          <button type="button" className="botao botao-pequeno" onClick={aplicarValorUnico} disabled={valorUnico === ''}>
+            Aplicar valor
+          </button>
+        </div>
+      )}
+
       {cursoId && (
         <div className="tabela-rolagem">
           <table className="tabela">
@@ -114,7 +164,7 @@ function FormularioCurriculo({ aoGerar, aoCancelar }) {
                     </td>
                     <td>
                       <strong>{disciplina.nome}</strong>
-                      <small className="codigo">{disciplina.codigo} · {disciplina.creditos} créditos</small>
+                      <small className="codigo">{disciplina.codigo}, {disciplina.creditos} créditos</small>
                     </td>
                     <td>
                       <select
@@ -160,20 +210,26 @@ function FormularioCurriculo({ aoGerar, aoCancelar }) {
 
 function DetalheCurriculo({ curriculoId, aoAlterar }) {
   const { dados: curriculo, erro, carregando, recarregar } = useDados(`/secretaria/curriculos/${curriculoId}`)
-  const [resultado, setResultado] = useState(null)
+  const { notificar } = useNotificacao()
+  const [confirmando, setConfirmando] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
   const [falha, setFalha] = useState('')
 
   async function encerrar() {
-    if (!window.confirm('Encerrar o período de matrículas? Disciplinas com menos de 3 alunos serão canceladas.')) {
-      return
-    }
+    setOcupado(true)
     try {
-      setResultado(await api.criar(`/secretaria/curriculos/${curriculoId}/encerramento`))
+      const resultado = await api.criar(`/secretaria/curriculos/${curriculoId}/encerramento`)
+      notificar(
+        `Período encerrado: ${plural(resultado.turmasAtivas, 'turma ativa', 'turmas ativas')}, ${plural(resultado.turmasCanceladas, 'cancelada', 'canceladas')} e ${plural(resultado.matriculasCanceladas, 'matrícula desfeita', 'matrículas desfeitas')}.`,
+      )
       setFalha('')
       recarregar()
       aoAlterar()
     } catch (problema) {
       setFalha(problema.message)
+    } finally {
+      setOcupado(false)
+      setConfirmando(false)
     }
   }
 
@@ -188,22 +244,30 @@ function DetalheCurriculo({ curriculoId, aoAlterar }) {
     <section className="cartao">
       <header className="cartao-cabecalho">
         <div>
-          <h2>{curriculo.curso} · {curriculo.semestre}</h2>
+          <h2>{curriculo.curso}, {curriculo.semestre}</h2>
           <p className="subtitulo">
             Matrículas de {formatarDataHora(curriculo.inicioMatriculas)} a {formatarDataHora(curriculo.fimMatriculas)}
           </p>
         </div>
         {curriculo.situacao === 'ABERTO' && (
-          <button type="button" className="botao botao-perigo" onClick={encerrar}>Encerrar período de matrículas</button>
+          <button type="button" className="botao botao-perigo" onClick={() => setConfirmando(true)}>Encerrar período de matrículas</button>
         )}
       </header>
-      {resultado && (
-        <Aviso tipo="sucesso">
-          Período encerrado: {resultado.turmasAtivas} disciplina(s) ativa(s), {resultado.turmasCanceladas} cancelada(s) e{' '}
-          {resultado.matriculasCanceladas} matrícula(s) desfeita(s) por cancelamento.
-        </Aviso>
-      )}
-      <Aviso>{falha}</Aviso>
+      <Aviso aoFechar={() => setFalha('')}>{falha}</Aviso>
+      <Confirmacao
+        aberta={confirmando}
+        titulo={`Encerrar o período de matrículas de ${curriculo.semestre}?`}
+        textoConfirmar="Encerrar período"
+        perigo
+        ocupado={ocupado}
+        aoCancelar={() => setConfirmando(false)}
+        aoConfirmar={encerrar}
+      >
+        <p>
+          Os alunos não vão mais poder se matricular nem cancelar neste currículo. Turmas com menos de {MINIMO_ALUNOS} alunos serão canceladas e
+          isso não pode ser desfeito.
+        </p>
+      </Confirmacao>
       <div className="tabela-rolagem">
         <table className="tabela">
           <thead>
@@ -211,7 +275,7 @@ function DetalheCurriculo({ curriculoId, aoAlterar }) {
               <th>Disciplina</th>
               <th>Professor</th>
               <th className="numero">Valor</th>
-              <th className="numero">Inscritos</th>
+              <th>Ocupação</th>
               <th>Situação</th>
             </tr>
           </thead>
@@ -224,7 +288,7 @@ function DetalheCurriculo({ curriculoId, aoAlterar }) {
                 </td>
                 <td>{turma.professor}</td>
                 <td className="numero">{formatarMoeda(turma.valor)}</td>
-                <td className="numero">{turma.inscritos}/60</td>
+                <td><BarraOcupacao inscritos={turma.inscritos} /></td>
                 <td><Etiqueta situacao={turma.situacao} /></td>
               </tr>
             ))}
@@ -237,7 +301,8 @@ function DetalheCurriculo({ curriculoId, aoAlterar }) {
 
 export default function Curriculos() {
   const { dados: curriculos, erro, carregando, recarregar } = useDados('/secretaria/curriculos')
-  const [gerando, setGerando] = useState(false)
+  const [parametros] = useSearchParams()
+  const [gerando, setGerando] = useState(parametros.get('gerar') === '1')
   const [selecionado, setSelecionado] = useState(null)
 
   return (
@@ -275,7 +340,7 @@ export default function Curriculos() {
             onClick={() => setSelecionado(selecionado === curriculo.id ? null : curriculo.id)}
             aria-pressed={selecionado === curriculo.id}
           >
-            <span className="item-curriculo-titulo">{curriculo.semestre} · {curriculo.curso}</span>
+            <span className="item-curriculo-titulo">{curriculo.semestre}, {curriculo.curso}</span>
             <span className="nota">até {formatarDataHora(curriculo.fimMatriculas)}</span>
             <Etiqueta situacao={curriculo.situacao} />
           </button>

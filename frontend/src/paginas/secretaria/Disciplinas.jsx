@@ -27,6 +27,7 @@ export default function Disciplinas() {
       titulo="Disciplinas"
       caminho="/secretaria/disciplinas"
       nomeItem="Disciplina"
+      feminino
       campos={campos}
       colunas={colunas}
     />
