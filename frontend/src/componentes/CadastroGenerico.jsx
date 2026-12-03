@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { api } from '../servicos/api.js'
 import { useDados } from '../servicos/useDados.js'
 import Aviso from './Aviso.jsx'
+import CampoBusca, { contemBusca } from './CampoBusca.jsx'
+import Confirmacao from './Confirmacao.jsx'
+import { useNotificacao } from './Notificacao.jsx'
 
 function Campo({ campo, valor, aoMudar, editando }) {
   const obrigatorio = campo.obrigatorio && !(editando && campo.tipo === 'password')
@@ -34,12 +37,16 @@ function Campo({ campo, valor, aoMudar, editando }) {
   )
 }
 
-export default function CadastroGenerico({ titulo, descricao, caminho, campos, colunas, nomeItem, aoAlterar }) {
+export default function CadastroGenerico({ titulo, descricao, caminho, campos, colunas, nomeItem, feminino = false, aoAlterar }) {
+  const o = feminino ? 'a' : 'o'
   const { dados: itens, erro, carregando, recarregar } = useDados(caminho)
   const [formulario, setFormulario] = useState(null)
   const [editandoId, setEditandoId] = useState(null)
-  const [mensagem, setMensagem] = useState({ tipo: 'sucesso', texto: '' })
+  const { notificar } = useNotificacao()
+  const [falha, setFalha] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [busca, setBusca] = useState('')
+  const [excluindo, setExcluindo] = useState(null)
 
   function abrirNovo() {
     setEditandoId(null)
@@ -63,30 +70,37 @@ export default function CadastroGenerico({ titulo, descricao, caminho, campos, c
       } else {
         await api.criar(caminho, corpo)
       }
-      setMensagem({ tipo: 'sucesso', texto: `${nomeItem} ${editandoId ? 'atualizado' : 'cadastrado'} com sucesso.` })
+      notificar(`${nomeItem} ${editandoId ? `atualizad${o}` : `cadastrad${o}`}.`)
+      setFalha('')
       setFormulario(null)
       recarregar()
       aoAlterar?.()
-    } catch (falha) {
-      setMensagem({ tipo: 'erro', texto: falha.message })
+    } catch (problema) {
+      setFalha(problema.message)
     } finally {
       setSalvando(false)
     }
   }
 
-  async function excluir(item) {
-    if (!window.confirm(`Excluir "${item.nome}"? Essa ação não pode ser desfeita.`)) {
-      return
-    }
+  async function excluir() {
+    setSalvando(true)
     try {
-      await api.excluir(`${caminho}/${item.id}`)
-      setMensagem({ tipo: 'sucesso', texto: `${nomeItem} excluído.` })
+      await api.excluir(`${caminho}/${excluindo.id}`)
+      notificar(`${nomeItem} excluíd${o}.`)
+      setFalha('')
       recarregar()
       aoAlterar?.()
-    } catch (falha) {
-      setMensagem({ tipo: 'erro', texto: falha.message })
+    } catch (problema) {
+      setFalha(problema.message)
+    } finally {
+      setSalvando(false)
+      setExcluindo(null)
     }
   }
+
+  const itensVisiveis = (itens ?? []).filter((item) =>
+    contemBusca(busca, ...Object.values(item).filter((valor) => typeof valor === 'string' || typeof valor === 'number')),
+  )
 
   return (
     <>
@@ -97,17 +111,17 @@ export default function CadastroGenerico({ titulo, descricao, caminho, campos, c
         </div>
         {!formulario && (
           <button type="button" className="botao botao-principal" onClick={abrirNovo}>
-            Novo {nomeItem.toLowerCase()}
+            Nov{o} {nomeItem.toLowerCase()}
           </button>
         )}
       </div>
 
-      <Aviso tipo={mensagem.tipo} aoFechar={() => setMensagem({ ...mensagem, texto: '' })}>{mensagem.texto}</Aviso>
+      <Aviso aoFechar={() => setFalha('')}>{falha}</Aviso>
       <Aviso>{erro}</Aviso>
 
       {formulario && (
         <form className="cartao formulario formulario-grade" onSubmit={salvar}>
-          <h2>{editandoId ? `Editar ${nomeItem.toLowerCase()}` : `Novo ${nomeItem.toLowerCase()}`}</h2>
+          <h2>{editandoId ? `Editar ${nomeItem.toLowerCase()}` : `Nov${o} ${nomeItem.toLowerCase()}`}</h2>
           {campos.map((campo) => (
             <Campo
               key={campo.nome}
@@ -129,8 +143,15 @@ export default function CadastroGenerico({ titulo, descricao, caminho, campos, c
       )}
 
       {carregando && !itens && <p className="carregando">Carregando…</p>}
-      {itens?.length === 0 && <p className="vazio">Nada cadastrado ainda.</p>}
+      {itens?.length === 0 && <div className="caixa-vazia">{feminino ? 'Nenhuma' : 'Nenhum'} {nomeItem.toLowerCase()} cadastrad{o} ainda.</div>}
       {itens?.length > 0 && (
+        <div className="ferramentas-simples">
+          <CampoBusca valor={busca} aoMudar={setBusca} placeholder={`Buscar ${nomeItem.toLowerCase()}`} />
+          <span className="nota">{itensVisiveis.length} de {itens.length}</span>
+        </div>
+      )}
+      {itens?.length > 0 && itensVisiveis.length === 0 && <p className="nota">Nada encontrado para "{busca}".</p>}
+      {itensVisiveis.length > 0 && (
         <div className="tabela-rolagem">
           <table className="tabela">
             <thead>
@@ -142,7 +163,7 @@ export default function CadastroGenerico({ titulo, descricao, caminho, campos, c
               </tr>
             </thead>
             <tbody>
-              {itens.map((item) => (
+              {itensVisiveis.map((item) => (
                 <tr key={item.id}>
                   {colunas.map((coluna) => (
                     <td key={coluna.titulo} className={coluna.numero ? 'numero' : undefined}>{coluna.valor(item)}</td>
@@ -150,7 +171,7 @@ export default function CadastroGenerico({ titulo, descricao, caminho, campos, c
                   <td className="acoes">
                     <div className="grupo-botoes">
                       <button type="button" className="botao" onClick={() => abrirEdicao(item)}>Editar</button>
-                      <button type="button" className="botao botao-perigo" onClick={() => excluir(item)}>Excluir</button>
+                      <button type="button" className="botao botao-perigo" onClick={() => setExcluindo(item)}>Excluir</button>
                     </div>
                   </td>
                 </tr>
@@ -159,6 +180,17 @@ export default function CadastroGenerico({ titulo, descricao, caminho, campos, c
           </table>
         </div>
       )}
+      <Confirmacao
+        aberta={Boolean(excluindo)}
+        titulo={excluindo && `Excluir ${excluindo.nome}?`}
+        textoConfirmar="Excluir"
+        perigo
+        ocupado={salvando}
+        aoCancelar={() => setExcluindo(null)}
+        aoConfirmar={excluir}
+      >
+        <p>Isso não pode ser desfeito.</p>
+      </Confirmacao>
     </>
   )
 }
